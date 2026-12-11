@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { LifeOSProvider, useLifeOS } from './contexts/LifeOSContext';
 import { LanguageProvider, useLanguage } from './i18n/language-context';
@@ -8,6 +8,7 @@ import { AppShell } from './components/layout/AppShell';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { TodayView } from './components/tasks/TodayView';
 import { PlannerView } from './components/planner/PlannerView';
+import { DiaryView } from './components/diary/DiaryView';
 import { HabitsView } from './components/habits/HabitsView';
 import { FitnessView } from './components/fitness/FitnessView';
 import { NutritionView } from './components/nutrition/NutritionView';
@@ -22,17 +23,33 @@ import { SettingsView } from './components/settings/SettingsView';
 import { MoreHubView, type MoreNavigationIntent } from './components/more/MoreHubView';
 import { VoiceAssistantModal } from './components/voice/VoiceAssistantModal';
 import { useReminderNotifications } from './hooks/useReminderNotifications';
+import { useNavigationHistory } from './hooks/useNavigationHistory';
 import type { NavSection } from './types/lifeos';
 
 const LIFEOSRouter: React.FC = () => {
-  const { authReady, isAuthenticated, profile, reminders } = useLifeOS();
+  const { authReady, isAuthenticated, profile, reminders, todayStr, showToast } = useLifeOS();
   const { t } = useLanguage();
 
-  const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
-  const [sectionSubTab, setSectionSubTab] = useState<string | undefined>(undefined);
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
   const [coachInitialMode, setCoachInitialMode] = useState<'mistakePatterns' | null>(null);
   const appliedLandingRef = useRef(false);
+
+  const closeTopOverlay = useCallback(() => {
+    if (voiceModalOpen) {
+      setVoiceModalOpen(false);
+      return true;
+    }
+    return false;
+  }, [voiceModalOpen]);
+
+  const { current, canGoBack, navigate, goBack, replaceRoot } = useNavigationHistory({
+    initialSection: 'dashboard',
+    onPressBackAgainToExit: () => showToast(t.app.pressBackAgainToExit),
+    closeTopOverlay,
+  });
+
+  const activeSection = current.section;
+  const sectionSubTab = current.subTab;
 
   const { dueReminder, dismissDueReminder } = useReminderNotifications(
     reminders,
@@ -43,12 +60,12 @@ const LIFEOSRouter: React.FC = () => {
   useEffect(() => {
     if (isAuthenticated && profile.defaultLandingPage && !appliedLandingRef.current) {
       appliedLandingRef.current = true;
-      setActiveSection(profile.defaultLandingPage);
+      replaceRoot(profile.defaultLandingPage);
     }
     if (!isAuthenticated) {
       appliedLandingRef.current = false;
     }
-  }, [isAuthenticated, profile.defaultLandingPage]);
+  }, [isAuthenticated, profile.defaultLandingPage, replaceRoot]);
 
   if (!authReady) {
     return (
@@ -64,8 +81,11 @@ const LIFEOSRouter: React.FC = () => {
   }
 
   const handleSelectSection = (section: NavSection) => {
-    setSectionSubTab(undefined);
-    setActiveSection(section);
+    if (section === 'diary') {
+      navigate({ section: 'diary', diaryDate: todayStr, diaryView: 'notebook' });
+      return;
+    }
+    navigate({ section });
   };
 
   const handleMoreIntent = (intent: MoreNavigationIntent) => {
@@ -73,13 +93,30 @@ const LIFEOSRouter: React.FC = () => {
       setVoiceModalOpen(true);
       return;
     }
-    setSectionSubTab(intent.subTab);
-    setActiveSection(intent.section);
+    if (intent.section === 'diary') {
+      navigate({ section: 'diary', diaryDate: todayStr, diaryView: 'notebook' });
+      return;
+    }
+    navigate({ section: intent.section, subTab: intent.subTab });
   };
 
   const handleAnalyzePatterns = () => {
     setCoachInitialMode('mistakePatterns');
-    setActiveSection('coach');
+    navigate({ section: 'coach' });
+  };
+
+  const handleOpenDiaryCalendar = (currentDate: string) => {
+    navigate({ section: 'diary', diaryDate: currentDate, diaryView: 'calendar' });
+  };
+
+  const handleSelectDiaryDate = (chosenDate: string) => {
+    navigate({ section: 'diary', diaryDate: chosenDate, diaryView: 'notebook' });
+  };
+
+  const handleCloseDiaryCalendar = () => {
+    if (!goBack()) {
+      navigate({ section: 'diary', diaryDate: current.diaryDate || todayStr, diaryView: 'notebook' });
+    }
   };
 
   return (
@@ -87,6 +124,8 @@ const LIFEOSRouter: React.FC = () => {
       <AppShell
         activeSection={activeSection}
         onSelectSection={handleSelectSection}
+        canGoBack={canGoBack}
+        onGoBack={goBack}
         onOpenVoiceModal={() => setVoiceModalOpen(true)}
         dueReminder={dueReminder}
         onDismissDueReminder={dismissDueReminder}
@@ -105,6 +144,15 @@ const LIFEOSRouter: React.FC = () => {
         )}
         {activeSection === 'planner' && (
           <PlannerView onOpenVoiceModal={() => setVoiceModalOpen(true)} />
+        )}
+        {activeSection === 'diary' && (
+          <DiaryView
+            activeDate={current.diaryDate || todayStr}
+            activeView={current.diaryView || 'notebook'}
+            onOpenCalendar={handleOpenDiaryCalendar}
+            onSelectDiaryDate={handleSelectDiaryDate}
+            onCloseCalendar={handleCloseDiaryCalendar}
+          />
         )}
         {activeSection === 'habits' && <HabitsView />}
         {activeSection === 'fitness' && <FitnessView initialSubTab={sectionSubTab} />}

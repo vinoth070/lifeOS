@@ -1,10 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Activity,
+  ArrowLeft,
   Bell,
   CheckCircle2,
-  Cloud,
-  CloudOff,
   Flame,
   Globe,
   Home,
@@ -12,22 +11,19 @@ import {
   LogOut,
   Mic,
   Moon,
-  RefreshCw,
   Settings,
   Sun,
   Wallet,
-  Wifi,
-  WifiOff,
-  AlertTriangle,
 } from 'lucide-react';
 import { useLanguage } from '../../i18n/language-context';
 import { useLifeOS } from '../../contexts/LifeOSContext';
-import { useOnlineStatus } from '../../hooks/usePWAInstall';
 import type { NavSection, ReminderItem } from '../../types/lifeos';
 
 interface AppShellProps {
   activeSection: NavSection;
   onSelectSection: (section: NavSection) => void;
+  canGoBack?: boolean;
+  onGoBack?: () => void;
   onOpenVoiceModal: () => void;
   dueReminder?: ReminderItem | null;
   onDismissDueReminder?: () => void;
@@ -51,24 +47,33 @@ const DESKTOP_QUICK_LINKS: { id: NavSection; icon: React.ComponentType<{ classNa
 export const AppShell: React.FC<AppShellProps> = ({
   activeSection,
   onSelectSection,
+  canGoBack = false,
+  onGoBack,
   onOpenVoiceModal,
   dueReminder,
   onDismissDueReminder,
   children,
 }) => {
   const { language, setLanguage, t } = useLanguage();
-  const isOnline = useOnlineStatus();
   const {
     user,
-    demoMode,
     profile,
     updateProfile,
     syncState,
-    lastSyncedAt,
-    loginWithGoogle,
     logout,
     toastMessage,
+    showToast,
   } = useLifeOS();
+
+  const prevSyncStateRef = useRef(syncState);
+
+  // Silent background sync: only alert user briefly if a save actually fails
+  useEffect(() => {
+    if (syncState === 'error' && prevSyncStateRef.current !== 'error') {
+      showToast(t.app.saveFailedToast);
+    }
+    prevSyncStateRef.current = syncState;
+  }, [syncState, showToast, t.app.saveFailedToast]);
 
   const isDark =
     profile.theme === 'dark' ||
@@ -97,28 +102,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     activeSection !== 'today' &&
     activeSection !== 'reminders';
 
-  // Real-time connectivity & synchronization banner state
-  const effectiveOffline = !isOnline || syncState === 'offline';
-  const bannerTone = effectiveOffline
-    ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900/70 text-amber-950 dark:text-amber-200'
-    : syncState === 'error'
-      ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-900/70 text-rose-950 dark:text-rose-200'
-      : syncState === 'syncing'
-        ? 'bg-subtle border-natural text-primary-natural'
-        : 'bg-accent-soft border-natural text-accent';
-
-  const bannerMessage = effectiveOffline
-    ? t.app.syncBannerOffline
-    : syncState === 'error'
-      ? t.app.syncBannerError
-      : syncState === 'syncing'
-        ? t.app.syncBannerSyncing
-        : demoMode && !user
-          ? t.app.syncBannerLocal
-          : t.app.syncBannerOnline;
-
   return (
-    <div className="min-h-screen bg-canvas text-primary-natural flex">
+    <div className="min-h-screen bg-canvas text-primary-natural flex overflow-x-clip">
       {/* Desktop Left Sidebar — Clean, Simple & Calm */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-natural bg-surface z-30">
         <div className="px-5 py-5 border-b border-natural">
@@ -210,28 +195,45 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Top Bar + Real-time Connectivity & Synchronization Status Banner */}
-        <header className="sticky top-0 z-20 bg-surface/95 backdrop-blur-sm border-b border-natural">
-          <div className="h-14 px-4 sm:px-6 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => navigate('dashboard')}
-                className="lg:hidden font-display text-lg font-bold tracking-tight whitespace-nowrap shrink-0 text-primary-natural"
-              >
-                {t.app.name}
-              </button>
+        {/* Clean Single-Row Top Header (no distracting online/offline/sync banner) */}
+        <header className="sticky top-0 z-20 bg-surface/95 backdrop-blur-sm border-b border-natural pt-safe">
+          <div className="h-14 px-3.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              {canGoBack && onGoBack && (
+                <button
+                  type="button"
+                  data-testid="header-back-btn"
+                  onClick={onGoBack}
+                  aria-label={t.app.back}
+                  className="min-h-[40px] min-w-[40px] rounded-xl border border-natural bg-subtle flex items-center justify-center text-primary-natural hover:opacity-90 shrink-0"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+              )}
+              {!canGoBack ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('dashboard')}
+                  className="lg:hidden font-display text-lg font-bold tracking-tight whitespace-nowrap shrink-0 text-primary-natural"
+                >
+                  {t.app.name}
+                </button>
+              ) : (
+                <span className="lg:hidden text-sm sm:text-base font-semibold text-primary-natural truncate">
+                  {t.nav[activeSection]}
+                </span>
+              )}
               <span className="hidden lg:inline text-base font-semibold text-primary-natural truncate">
                 {t.nav[activeSection]}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handleLanguageToggle}
                 aria-label={t.app.languageLabel}
-                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-natural bg-subtle text-xs sm:text-sm font-semibold text-primary-natural hover:opacity-90 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-natural bg-subtle text-xs sm:text-sm font-semibold text-primary-natural hover:opacity-90 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Globe className="w-4 h-4 text-accent shrink-0" />
                 <span>{language === 'en' ? t.app.switchToTamil : t.app.switchToEnglish}</span>
@@ -256,62 +258,13 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
             </div>
           </div>
-
-          {/* Real-Time Connectivity & Synchronization Status Banner */}
-          <div
-            role="status"
-            aria-live="polite"
-            data-testid="connectivity-sync-banner"
-            className={`px-4 sm:px-6 py-1.5 border-t text-xs font-medium flex flex-wrap items-center justify-between gap-2 transition-colors ${bannerTone}`}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              {effectiveOffline ? (
-                <WifiOff className="w-3.5 h-3.5 shrink-0" />
-              ) : syncState === 'error' ? (
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              ) : syncState === 'syncing' ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-              ) : (
-                <Wifi className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span className="font-semibold whitespace-nowrap">
-                {effectiveOffline ? t.app.offlineLabel : t.app.onlineLabel}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="truncate flex items-center gap-1.5">
-                {effectiveOffline ? (
-                  <CloudOff className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
-                ) : (
-                  <Cloud className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
-                )}
-                <span className="truncate">{bannerMessage}</span>
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0 tabular-nums">
-              {lastSyncedAt && (
-                <span className="text-[11px] opacity-85 whitespace-nowrap">
-                  {t.app.lastSynced}: {lastSyncedAt}
-                </span>
-              )}
-              {demoMode && !user && (
-                <button
-                  type="button"
-                  onClick={() => loginWithGoogle().catch(() => {})}
-                  className="underline font-semibold whitespace-nowrap hover:opacity-80"
-                >
-                  {t.app.signInWithGoogle}
-                </button>
-              )}
-            </div>
-          </div>
         </header>
 
         {/* Active Due Reminder Banner (when a scheduled reminder fires while open) */}
         {dueReminder && (
           <div
             role="alert"
-            className="mx-4 sm:mx-6 mt-4 rounded-2xl border border-amber-300 dark:border-amber-800 bg-streak-soft px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
+            className="mx-3.5 sm:mx-6 mt-4 rounded-2xl border border-amber-300 dark:border-amber-800 bg-streak-soft px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3 min-w-0">
               <Bell className="w-5 h-5 text-streak shrink-0" />
@@ -338,8 +291,8 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         {/* Active Page Viewport with Fast, Smooth CSS Transition */}
         <main
-          className={`flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pb-24 lg:pb-10 ${
-            profile.density === 'compact' ? 'py-4' : 'py-6'
+          className={`flex-1 w-full max-w-5xl mx-auto px-3.5 sm:px-6 pb-24 lg:pb-10 ${
+            profile.density === 'compact' ? 'py-4' : 'py-5 sm:py-6'
           }`}
         >
           <div

@@ -227,15 +227,17 @@ async function startServer() {
           : 'Respond in warm, respectful, simple everyday English suitable for an older adult. Keep every point short and clear.';
 
       const systemInstruction = [
-        'You are the LIFEOS Personal Life Coach.',
+        'You are the LIFEOS Personal Life Assistant.',
         langInstruction,
+        'You deeply understand everyday English, natural Tamil Unicode, and Tanglish (Tamil written in English letters, e.g., "nalai morning walking", "iniki 500 rs selavu").',
         'Strict Rules:',
         '1. Use ONLY the actual recorded data provided in the user context JSON. NEVER invent personal activity records, expenses, meals, or tasks.',
         '2. If data for a topic is empty or missing, state clearly that no records exist yet instead of guessing.',
         '3. Never shame, blame, or negatively label the user. Be encouraging, calm, and practical.',
         '4. Never prescribe strict diets, extreme calorie cuts, supplements, or medical treatments. Gently advise consulting a qualified doctor for medical or dietary conditions.',
-        '5. Never claim that you saved or edited records in the database.',
-        '6. Keep the answer concise and fast to read: a 1-2 sentence summary, and at most 2 to 4 short bullet items in recordedFacts, calculatedStats, and practicalSuggestions.',
+        '5. Never claim that you already saved or modified database records. If the user asks to create/reschedule a task, add a reminder, log an expense/income, create a goal, or draft a diary entry, populate suggestedAction cleanly so the app can show an editable confirmation card.',
+        '6. If no database action is requested (pure advice, summary, or general question), set suggestedAction.actionType to "NONE" and leave other suggestedAction fields empty/zero.',
+        '7. Keep the answer concise and fast to read: a 1-2 sentence summary, and at most 2 to 4 short bullet items in recordedFacts, calculatedStats, and practicalSuggestions.',
       ].join(' ');
 
       const response = await withRetry(() =>
@@ -254,8 +256,31 @@ async function startServer() {
                 calculatedStats: { type: Type.ARRAY, items: { type: Type.STRING } },
                 practicalSuggestions: { type: Type.ARRAY, items: { type: Type.STRING } },
                 uncertaintyNote: { type: Type.STRING },
+                suggestedAction: {
+                  type: Type.OBJECT,
+                  properties: {
+                    actionType: {
+                      type: Type.STRING,
+                      description: 'One of: NONE, CREATE_TASK, UPDATE_TASK, COMPLETE_TASK, CREATE_REMINDER, ADD_EXPENSE, ADD_INCOME, CREATE_DIARY_DRAFT, CREATE_GOAL',
+                    },
+                    title: { type: Type.STRING },
+                    date: { type: Type.STRING, description: 'YYYY-MM-DD or empty string' },
+                    time: { type: Type.STRING, description: 'HH:MM or empty string' },
+                    amountRupees: { type: Type.NUMBER },
+                    category: { type: Type.STRING },
+                    note: { type: Type.STRING },
+                  },
+                  required: ['actionType', 'title', 'date', 'time', 'amountRupees', 'category', 'note'],
+                },
               },
-              required: ['summary', 'recordedFacts', 'calculatedStats', 'practicalSuggestions', 'uncertaintyNote'],
+              required: [
+                'summary',
+                'recordedFacts',
+                'calculatedStats',
+                'practicalSuggestions',
+                'uncertaintyNote',
+                'suggestedAction',
+              ],
             },
           },
         }),
@@ -263,12 +288,51 @@ async function startServer() {
 
       const rawText = (response.text ?? '{}').trim();
       const parsed = JSON.parse(rawText);
+      const validActionTypes = new Set([
+        'CREATE_TASK',
+        'UPDATE_TASK',
+        'COMPLETE_TASK',
+        'CREATE_REMINDER',
+        'ADD_EXPENSE',
+        'ADD_INCOME',
+        'CREATE_DIARY_DRAFT',
+        'CREATE_GOAL',
+      ]);
+
+      const rawAction = parsed.suggestedAction as Record<string, unknown> | undefined;
+      const sanitizedAction =
+        rawAction &&
+        typeof rawAction.actionType === 'string' &&
+        validActionTypes.has(rawAction.actionType) &&
+        typeof rawAction.title === 'string' &&
+        rawAction.title.trim().length > 0
+          ? {
+              actionType: rawAction.actionType,
+              title: rawAction.title.trim().slice(0, 200),
+              date:
+                typeof rawAction.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawAction.date)
+                  ? rawAction.date
+                  : undefined,
+              time:
+                typeof rawAction.time === 'string' && /^\d{2}:\d{2}$/.test(rawAction.time)
+                  ? rawAction.time
+                  : undefined,
+              amountRupees:
+                typeof rawAction.amountRupees === 'number' && Number.isFinite(rawAction.amountRupees) && rawAction.amountRupees > 0
+                  ? Math.min(rawAction.amountRupees, 10_000_000)
+                  : undefined,
+              category: typeof rawAction.category === 'string' ? rawAction.category.slice(0, 40) : undefined,
+              note: typeof rawAction.note === 'string' ? rawAction.note.slice(0, 500) : undefined,
+            }
+          : undefined;
+
       const payload = {
         summary: typeof parsed.summary === 'string' ? parsed.summary : '',
         recordedFacts: Array.isArray(parsed.recordedFacts) ? parsed.recordedFacts.slice(0, 5) : [],
         calculatedStats: Array.isArray(parsed.calculatedStats) ? parsed.calculatedStats.slice(0, 5) : [],
         practicalSuggestions: Array.isArray(parsed.practicalSuggestions) ? parsed.practicalSuggestions.slice(0, 5) : [],
         uncertaintyNote: typeof parsed.uncertaintyNote === 'string' ? parsed.uncertaintyNote : '',
+        ...(sanitizedAction ? { suggestedAction: sanitizedAction } : {}),
       };
 
       // Cache for 60s (cap cache size to 100 entries)

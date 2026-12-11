@@ -262,6 +262,28 @@ service cloud.firestore {
         isOptionalString(data, 'outcome', 1000);
     }
 
+    // 13. DiaryEntry Validation Blueprint (Private Personal Multi-Page Diary)
+    function isValidDiaryEntry(data, uid) {
+      return data.ownerUid == uid &&
+        data.ownerUid is string && data.ownerUid.size() <= 128 &&
+        isValidDateStr(data.entryDate) &&
+        data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 50 &&
+        data.pages is list &&
+        data.pages.size() >= 1 &&
+        data.pages.size() <= 50 &&
+        data.pages.size() == data.pageCount &&
+        data.pages[0] is map &&
+        data.pages[0].pageId is string && data.pages[0].pageId.size() >= 1 && data.pages[0].pageId.size() <= 64 &&
+        data.pages[0].pageNumber is int && data.pages[0].pageNumber >= 1 &&
+        data.pages[0].content is string && data.pages[0].content.size() <= 20000 &&
+        data.pages[0].updatedAt is string && data.pages[0].updatedAt.size() <= 64 &&
+        data.language in ['en', 'ta'] &&
+        data.isDraft is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isOptionalString(data, 'title', 200);
+    }
+
     // User-scoped private data tree
     match /users/{uid} {
       match /profile/{docId} {
@@ -492,6 +514,25 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'content', 'category', 'checked', 'phone', 'relation', 'date', 'outcome', 'updatedAt'])
           );
         allow delete: if isOwner(uid) && isValidId(noteId) && existing().ownerUid == request.auth.uid;
+      }
+
+      match /diaryEntries/{entryId} {
+        allow get: if isOwner(uid) && isValidId(entryId) && existing().ownerUid == request.auth.uid;
+        allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(uid) && isValidId(entryId) &&
+          incoming().keys().hasAll(['ownerUid', 'entryDate', 'pageCount', 'pages', 'language', 'isDraft', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerUid', 'entryDate', 'title', 'pageCount', 'pages', 'language', 'isDraft', 'createdAt', 'updatedAt']) &&
+          isValidDiaryEntry(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(uid) && isValidId(entryId) &&
+          isValidDiaryEntry(incoming(), uid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().entryDate == existing().entryDate &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'pageCount', 'pages', 'language', 'isDraft', 'updatedAt']);
+        allow delete: if isOwner(uid) && isValidId(entryId) && existing().ownerUid == request.auth.uid;
       }
     }
   }

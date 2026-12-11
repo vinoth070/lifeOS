@@ -166,6 +166,55 @@ h1, h2, h3, .font-display {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Realistic Physical-Style Notebook Diary Surface */
+.font-diary-serif {
+  font-family: 'Lora', 'Noto Sans Tamil', Georgia, serif;
+}
+
+.diary-notebook-shell {
+  background: linear-gradient(180deg, #f8f1e2 0%, #f4ead5 100%);
+  border: 1px solid #dfd2b8;
+  box-shadow:
+    0 12px 32px -12px rgba(45, 36, 20, 0.14),
+    0 2px 6px rgba(45, 36, 20, 0.06),
+    inset 12px 0 18px -12px rgba(102, 82, 48, 0.16);
+}
+
+.dark .diary-notebook-shell {
+  background: linear-gradient(180deg, #211e18 0%, #1c1914 100%);
+  border: 1px solid #352f24;
+  box-shadow:
+    0 14px 34px -12px rgba(0, 0, 0, 0.55),
+    inset 12px 0 18px -12px rgba(0, 0, 0, 0.45);
+}
+
+.diary-ruled-area {
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 35px,
+    rgba(148, 128, 92, 0.24) 35px,
+    rgba(148, 128, 92, 0.24) 36px
+  );
+  background-attachment: local;
+  line-height: 36px;
+}
+
+.dark .diary-ruled-area {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 35px,
+    rgba(206, 186, 148, 0.14) 35px,
+    rgba(206, 186, 148, 0.14) 36px
+  );
+}
+
 @keyframes lifeosPageEnter {
   from {
     opacity: 0;
@@ -174,6 +223,28 @@ h1, h2, h3, .font-display {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes lifeosPageTurnNext {
+  0% {
+    opacity: 0.35;
+    transform: translateX(22px) rotateY(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotateY(0deg);
+  }
+}
+
+@keyframes lifeosPageTurnPrev {
+  0% {
+    opacity: 0.35;
+    transform: translateX(-22px) rotateY(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotateY(0deg);
   }
 }
 
@@ -191,6 +262,14 @@ h1, h2, h3, .font-display {
 
 .animate-page-enter {
   animation: lifeosPageEnter 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-page-turn-next {
+  animation: lifeosPageTurnNext 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-page-turn-prev {
+  animation: lifeosPageTurnPrev 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-streak-pop {

@@ -18,6 +18,7 @@ export type NavSection =
   | 'reports'
   | 'tools'
   | 'reminders'
+  | 'diary'
   | 'more'
   | 'settings';
 
@@ -271,12 +272,55 @@ export interface ParsedVoiceTask {
   ambiguityNote: string;
 }
 
+export interface DiaryPage {
+  pageId: string;
+  pageNumber: number;
+  content: string;
+  updatedAt: string;
+}
+
+export interface DiaryEntry {
+  id: string;
+  ownerUid: string;
+  entryDate: string; // YYYY-MM-DD in user's local timezone
+  title?: string;
+  pageCount: number;
+  pages: DiaryPage[];
+  language: Language;
+  isDraft: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type AIActionType =
+  | 'CREATE_TASK'
+  | 'UPDATE_TASK'
+  | 'COMPLETE_TASK'
+  | 'CREATE_REMINDER'
+  | 'ADD_EXPENSE'
+  | 'ADD_INCOME'
+  | 'CREATE_DIARY_DRAFT'
+  | 'SUMMARIZE_PROGRESS'
+  | 'CREATE_GOAL'
+  | 'GENERAL_QUESTION';
+
+export interface SuggestedAIAction {
+  actionType: AIActionType;
+  title: string;
+  date?: string;
+  time?: string;
+  amountRupees?: number;
+  category?: string;
+  note?: string;
+}
+
 export interface CoachResponse {
   summary: string;
   recordedFacts: string[];
   calculatedStats: string[];
   practicalSuggestions: string[];
   uncertaintyNote: string;
+  suggestedAction?: SuggestedAIAction | null;
 }
 
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline' | 'error';

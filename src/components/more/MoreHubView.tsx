@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Activity,
   BarChart3,
+  BookMarked,
   BookOpen,
   CalendarDays,
   ChevronRight,
@@ -53,10 +54,12 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({ onNavigateIntent }) =>
       title: t.moreHub.dailyLife,
       items: [
         { key: 'planner', icon: ClipboardList, intent: { section: 'planner' } },
+        { key: 'diary', icon: BookMarked, intent: { section: 'diary' } },
         { key: 'habits', icon: Flame, iconColor: 'text-streak', intent: { section: 'habits' } },
         { key: 'reflection', icon: BookOpen, intent: { section: 'reflection' } },
         { key: 'mistakes', icon: AlertCircle, iconColor: 'text-streak', intent: { section: 'reflection', subTab: 'mistakes' } },
         { key: 'goals', icon: Target, intent: { section: 'tools', subTab: 'goals' } },
+        { key: 'calendar', icon: CalendarDays, intent: { section: 'calendar' } },
       ],
     },
     {
@@ -86,7 +89,6 @@ export const MoreHubView: React.FC<MoreHubViewProps> = ({ onNavigateIntent }) =>
       items: [
         { key: 'aiAssistant', icon: Sparkles, intent: { section: 'coach' } },
         { key: 'voiceAssistant', icon: Mic, intent: { section: 'dashboard', openVoice: true } },
-        { key: 'calendar', icon: CalendarDays, intent: { section: 'calendar' } },
         { key: 'notes', icon: StickyNote, intent: { section: 'tools', subTab: 'vault' } },
         { key: 'documents', icon: FileText, intent: { section: 'tools', subTab: 'documents' } },
         { key: 'shopping', icon: ShoppingCart, intent: { section: 'tools', subTab: 'shopping' } },

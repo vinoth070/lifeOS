@@ -22,14 +22,18 @@ import {
   signOutUser,
 } from '../lib/firebase/client';
 import { addDays, DEFAULT_TIMEZONE, getTodayInTimezone } from '../lib/dates/dateUtils';
+import { diaryDocIdForDate, normalizeDiaryPages } from '../lib/diary/diaryUtils';
 import type {
   BudgetItem,
+  DiaryEntry,
+  DiaryPage,
   ExpenseItem,
   FitnessLogEntry,
   FoodLogEntry,
   GoalItem,
   HabitItem,
   HabitLog,
+  Language,
   NoteItem,
   ReflectionEntry,
   ReminderItem,
@@ -69,6 +73,7 @@ interface LocalStoreShape {
   budgets: BudgetItem[];
   reminders: ReminderItem[];
   notes: NoteItem[];
+  diaryEntries?: DiaryEntry[];
 }
 
 function makeId(prefix: string): string {
@@ -496,6 +501,51 @@ function buildSeedDemoStore(): LocalStoreShape {
         content: 'Felt more energetic and slept deeper all month.',
       },
     ],
+    diaryEntries: [
+      {
+        id: diaryDocIdForDate(yesterday),
+        ownerUid: uid,
+        entryDate: yesterday,
+        title: 'Peaceful Morning & Market Visit',
+        pageCount: 2,
+        pages: [
+          {
+            pageId: 'pg_demo_1',
+            pageNumber: 1,
+            content:
+              'Woke up early to cool morning breeze. Completed my 30-minute walk around the park and met two old friends near the temple gate.\n\nPicked up fresh drumstick, greens, and filter coffee powder on the way back home.',
+            updatedAt: new Date().toISOString(),
+          },
+          {
+            pageId: 'pg_demo_2',
+            pageNumber: 2,
+            content:
+              'Evening was calm and restful. Spoke with the children on video call and planned our weekend family lunch together.\n\nGrateful for good health and unhurried days.',
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+        language: 'en',
+        isDraft: false,
+      },
+      {
+        id: diaryDocIdForDate(twoDaysAgo),
+        ownerUid: uid,
+        entryDate: twoDaysAgo,
+        title: 'காலை நடைப்பயிற்சி நினைவுகள்',
+        pageCount: 1,
+        pages: [
+          {
+            pageId: 'pg_demo_3',
+            pageNumber: 1,
+            content:
+              'இன்று காலை 6 மணிக்கு நடைப்பயிற்சி சென்றேன். பூங்காவில் அமைதியான சூழல் மனதிற்கு மிகுந்த மகிழ்ச்சியைத் தந்தது.\n\nமதியம் புத்தகம் படித்தேன், மாலை தோட்டத்துச் செடிகளுக்கு தண்ணீர் ஊற்றினேன்.',
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+        language: 'ta',
+        isDraft: false,
+      },
+    ],
   };
 }
 
@@ -549,6 +599,7 @@ interface LifeOSContextValue {
   budgets: BudgetItem[];
   reminders: ReminderItem[];
   notes: NoteItem[];
+  diaryEntries: DiaryEntry[];
   toastMessage: string | null;
   showToast: (msg: string) => void;
   loginWithGoogle: () => Promise<void>;
@@ -582,6 +633,14 @@ interface LifeOSContextValue {
   saveNote: (input: Omit<NoteItem, 'id' | 'ownerUid'> & { id?: string }) => Promise<string>;
   updateNote: (id: string, patch: Partial<NoteItem>) => Promise<void>;
   deleteNote: (id: string) => Promise<void>;
+  saveDiaryEntry: (input: {
+    entryDate: string;
+    title?: string;
+    pages: DiaryPage[];
+    language: Language;
+    isDraft?: boolean;
+  }) => Promise<string>;
+  deleteDiaryEntry: (entryDate: string) => Promise<void>;
   exportAllJson: () => string;
   restoreFromJson: (rawJson: string) => Promise<number>;
   deleteAllUserData: () => Promise<void>;
@@ -617,6 +676,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [budgets, setBudgets] = useState<BudgetItem[]>([]);
   const [reminders, setReminders] = useState<ReminderItem[]>([]);
   const [notes, setNotes] = useState<NoteItem[]>([]);
+  const [diaryEntries, setDiaryEntries] = useState<DiaryEntry[]>([]);
 
   const inFlightKeys = useRef(new Set<string>());
   const toastTimer = useRef<number | null>(null);
@@ -668,6 +728,11 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setBudgets(store.budgets);
     setReminders(store.reminders);
     setNotes(store.notes);
+    setDiaryEntries(
+      Array.isArray(store.diaryEntries)
+        ? store.diaryEntries
+        : buildSeedDemoStore().diaryEntries || [],
+    );
     setSyncState('synced');
     setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
   }, [authReady, user, demoMode]);
@@ -776,6 +841,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     subscribeCollection<BudgetItem>('budgets', setBudgets, 100);
     subscribeCollection<ReminderItem>('reminders', setReminders, 100);
     subscribeCollection<NoteItem>('notes', setNotes, 250);
+    subscribeCollection<DiaryEntry>('diaryEntries', setDiaryEntries, 365);
 
     return () => {
       unsubs.forEach((fn) => fn());
@@ -853,6 +919,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setBudgets([]);
     setReminders([]);
     setNotes([]);
+    setDiaryEntries([]);
   }, [user]);
 
   const updateProfile = useCallback(
@@ -1049,11 +1116,100 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [user, persistDemoState, runGuardedWrite],
   );
 
+  const saveDiaryEntry = useCallback(
+    async (input: {
+      entryDate: string;
+      title?: string;
+      pages: DiaryPage[];
+      language: Language;
+      isDraft?: boolean;
+    }): Promise<string> => {
+      const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(input.entryDate) ? input.entryDate : todayStr;
+      const entryId = diaryDocIdForDate(safeDate);
+      const normalizedPages = normalizeDiaryPages(input.pages);
+      const safeTitle = (input.title ?? '').trim().slice(0, 200);
+      const safeLang: Language = input.language === 'ta' ? 'ta' : 'en';
+      const isDraft = Boolean(input.isDraft);
+      const uid = user?.uid || 'preview_user';
+
+      if (!user) {
+        const record: DiaryEntry = {
+          id: entryId,
+          ownerUid: uid,
+          entryDate: safeDate,
+          title: safeTitle || undefined,
+          pageCount: normalizedPages.length,
+          pages: normalizedPages,
+          language: safeLang,
+          isDraft,
+          updatedAt: new Date().toISOString(),
+        };
+        setDiaryEntries((prev) => {
+          const exists = prev.some((d) => d.id === entryId);
+          const next = exists
+            ? prev.map((d) => (d.id === entryId ? record : d))
+            : [record, ...prev];
+          persistDemoState({ diaryEntries: next });
+          return next;
+        });
+        return entryId;
+      }
+
+      const path = `users/${uid}/diaryEntries/${entryId}`;
+      await runGuardedWrite(path, async () => {
+        try {
+          const ref = doc(db, `users/${uid}/diaryEntries`, entryId);
+          const existingSnap = await getDoc(ref);
+          const payload = stripUndefined({
+            title: safeTitle || undefined,
+            pageCount: normalizedPages.length,
+            pages: normalizedPages,
+            language: safeLang,
+            isDraft,
+            updatedAt: serverTimestamp(),
+          });
+
+          if (existingSnap.exists()) {
+            await updateDoc(ref, payload);
+          } else {
+            await setDoc(
+              ref,
+              stripUndefined({
+                ownerUid: uid,
+                entryDate: safeDate,
+                title: safeTitle || undefined,
+                pageCount: normalizedPages.length,
+                pages: normalizedPages,
+                language: safeLang,
+                isDraft,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              }),
+            );
+          }
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, path);
+        }
+      });
+
+      return entryId;
+    },
+    [user, todayStr, persistDemoState, runGuardedWrite],
+  );
+
+  const deleteDiaryEntry = useCallback(
+    async (entryDate: string) => {
+      const entryId = diaryDocIdForDate(entryDate);
+      await removeEntity('diaryEntries', setDiaryEntries, entryId);
+    },
+    [removeEntity],
+  );
+
   const exportAllJson = useCallback(() => {
     const payload = {
       exportedAt: new Date().toISOString(),
       app: 'LIFEOS',
-      version: 1,
+      version: 2,
       profile,
       tasks,
       habits,
@@ -1066,9 +1222,10 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       budgets,
       reminders,
       notes,
+      diaryEntries,
     };
     return JSON.stringify(payload, null, 2);
-  }, [profile, tasks, habits, habitLogs, goals, reflections, foodLogs, fitnessLogs, expenses, budgets, reminders, notes]);
+  }, [profile, tasks, habits, habitLogs, goals, reflections, foodLogs, fitnessLogs, expenses, budgets, reminders, notes, diaryEntries]);
 
   const restoreFromJson = useCallback(
     async (rawJson: string): Promise<number> => {
@@ -1152,6 +1309,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         budgets: [],
         reminders: [],
         notes: [],
+        diaryEntries: [],
       };
       setTasks([]);
       setHabits([]);
@@ -1164,6 +1322,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setBudgets([]);
       setReminders([]);
       setNotes([]);
+      setDiaryEntries([]);
       persistDemoState(emptyStore);
       return;
     }
@@ -1181,9 +1340,10 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ...budgets.map((d) => deleteDoc(doc(db, `users/${uid}/budgets`, d.id))),
       ...reminders.map((d) => deleteDoc(doc(db, `users/${uid}/reminders`, d.id))),
       ...notes.map((d) => deleteDoc(doc(db, `users/${uid}/notes`, d.id))),
+      ...diaryEntries.map((d) => deleteDoc(doc(db, `users/${uid}/diaryEntries`, d.id))),
     ];
     await Promise.all(allDeletions);
-  }, [user, profile, tasks, habits, habitLogs, goals, reflections, foodLogs, fitnessLogs, expenses, budgets, reminders, notes, persistDemoState]);
+  }, [user, profile, tasks, habits, habitLogs, goals, reflections, foodLogs, fitnessLogs, expenses, budgets, reminders, notes, diaryEntries, persistDemoState]);
 
   const value = useMemo<LifeOSContextValue>(
     () => ({
@@ -1207,6 +1367,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       budgets,
       reminders,
       notes,
+      diaryEntries,
       toastMessage,
       showToast,
       loginWithGoogle,
@@ -1240,6 +1401,8 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       saveNote: (input) => saveEntity('notes', setNotes, 'note', input),
       updateNote: (id, patch) => patchEntity('notes', setNotes, id, patch),
       deleteNote: (id) => removeEntity('notes', setNotes, id),
+      saveDiaryEntry,
+      deleteDiaryEntry,
       exportAllJson,
       restoreFromJson,
       deleteAllUserData,
@@ -1247,9 +1410,10 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [
       authReady, user, demoMode, syncState, lastSyncedAt, syncError, todayStr,
       profile, tasks, habits, habitLogs, goals, reflections, foodLogs, fitnessLogs,
-      expenses, budgets, reminders, notes, toastMessage, showToast,
+      expenses, budgets, reminders, notes, diaryEntries, toastMessage, showToast,
       loginWithGoogle, enterDemoMode, logout, updateProfile, saveEntity,
-      patchEntity, removeEntity, toggleHabitLog, exportAllJson, restoreFromJson, deleteAllUserData,
+      patchEntity, removeEntity, toggleHabitLog, saveDiaryEntry, deleteDiaryEntry,
+      exportAllJson, restoreFromJson, deleteAllUserData,
     ],
   );
 

@@ -250,6 +250,23 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerUid", "kind", "title", "createdAt", "updatedAt"]
+    },
+    "DiaryEntry": {
+      "title": "DiaryEntry",
+      "description": "Private personal multi-page diary entry grouped by local YYYY-MM-DD date.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "pageCount": { "type": "number" },
+        "pages": { "type": "array", "description": "Ordered array of up to 50 diary pages (pageId, pageNumber, content, updatedAt)." },
+        "language": { "type": "string", "enum": ["en", "ta"] },
+        "isDraft": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "entryDate", "pageCount", "pages", "language", "isDraft", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -300,6 +317,10 @@
     "/users/{uid}/notes/{noteId}": {
       "schema": { "$ref": "#/entities/NoteItem" },
       "description": "User's knowledge vault, shopping list, documents, emergency contacts, decisions, and milestones."
+    },
+    "/users/{uid}/diaryEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/DiaryEntry" },
+      "description": "User's private multi-page personal diary entries keyed by local date."
     }
   }
 }

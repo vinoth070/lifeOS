@@ -13,14 +13,19 @@ test('rules require email_verified == true on all owner operations', () => {
   assert.match(rulesContent, /request\.auth\.token\.email_verified == true/);
 });
 
-test('rules cover all 12 collections from firebase-blueprint.json', () => {
+test('rules cover all 13 collections from firebase-blueprint.json', () => {
   const collections = [
     'profile', 'tasks', 'habits', 'habitLogs', 'goals', 'reflections',
-    'foodLogs', 'fitnessLogs', 'expenses', 'budgets', 'reminders', 'notes',
+    'foodLogs', 'fitnessLogs', 'expenses', 'budgets', 'reminders', 'notes', 'diaryEntries',
   ];
   for (const col of collections) {
     assert.match(rulesContent, new RegExp(`match /${col}/\\{`), `Missing match block for ${col}`);
   }
+});
+
+test('rules enforce diary privacy, bounded pages array, and immutable entryDate', () => {
+  assert.match(rulesContent, /data\.pages\.size\(\) <= 50/);
+  assert.match(rulesContent, /incoming\(\)\.entryDate == existing\(\)\.entryDate/);
 });
 
 test('rules enforce server timestamps and immutable ownerUid/createdAt', () => {
@@ -32,7 +37,7 @@ test('rules enforce server timestamps and immutable ownerUid/createdAt', () => {
 
 test('rules enforce strict owner check on every allow list', () => {
   const listMatches = rulesContent.match(/allow list:[^\n]+/g) || [];
-  assert.ok(listMatches.length >= 11, 'Expected list rules for user collections');
+  assert.ok(listMatches.length >= 12, 'Expected list rules for user collections');
   for (const line of listMatches) {
     if (!line.includes('if false')) {
       assert.ok(line.includes('existing().ownerUid == request.auth.uid'), `Weak allow list: ${line}`);

@@ -28,7 +28,8 @@ import {
   type ParsedQuickAction,
 } from '../../lib/ai/fastActionParser';
 import { addDays, getMonthKey } from '../../lib/dates/dateUtils';
-import type { CoachResponse } from '../../types/lifeos';
+import { createEmptyDiaryPage, normalizeDiaryPages } from '../../lib/diary/diaryUtils';
+import type { CoachResponse, SuggestedAIAction } from '../../types/lifeos';
 
 interface AICoachViewProps {
   initialPromptMode?: 'mistakePatterns' | null;
@@ -51,10 +52,13 @@ export const AICoachView: React.FC<AICoachViewProps> = ({
     fitnessLogs,
     expenses,
     goals,
+    diaryEntries,
     saveTask,
     saveExpense,
     saveReminder,
     saveReflection,
+    saveGoal,
+    saveDiaryEntry,
     showToast,
   } = useLifeOS();
 
@@ -166,13 +170,55 @@ export const AICoachView: React.FC<AICoachViewProps> = ({
       if (!res.ok) {
         throw new Error(typeof data.error === 'string' ? data.error : 'Unable to reach AI Coach right now.');
       }
-      setResponse({
+      const nextResponse: CoachResponse = {
         summary: data.summary || '',
         recordedFacts: Array.isArray(data.recordedFacts) ? data.recordedFacts : [],
         calculatedStats: Array.isArray(data.calculatedStats) ? data.calculatedStats : [],
         practicalSuggestions: Array.isArray(data.practicalSuggestions) ? data.practicalSuggestions : [],
         uncertaintyNote: data.uncertaintyNote || '',
-      });
+        suggestedAction: data.suggestedAction as SuggestedAIAction | undefined,
+      };
+      setResponse(nextResponse);
+
+      // If the AI proposed a structured action, stage an editable confirmation card (never auto-save!)
+      const sa = nextResponse.suggestedAction;
+      if (sa && sa.title) {
+        const mappedKind: ParsedQuickAction['kind'] | null =
+          sa.actionType === 'CREATE_TASK' || sa.actionType === 'UPDATE_TASK' || sa.actionType === 'COMPLETE_TASK'
+            ? 'task'
+            : sa.actionType === 'ADD_EXPENSE'
+              ? 'expense'
+              : sa.actionType === 'ADD_INCOME'
+                ? 'income'
+                : sa.actionType === 'CREATE_REMINDER'
+                  ? 'reminder'
+                  : sa.actionType === 'CREATE_DIARY_DRAFT'
+                    ? 'diary'
+                    : sa.actionType === 'CREATE_GOAL'
+                      ? 'goal'
+                      : null;
+
+        if (mappedKind) {
+          const staged: ParsedQuickAction = {
+            kind: mappedKind,
+            actionType: sa.actionType,
+            title: sa.title,
+            date: sa.date || todayStr,
+            time: sa.time,
+            amountPaise: sa.amountRupees ? rupeesToPaise(String(sa.amountRupees)) : undefined,
+            completed: sa.actionType === 'COMPLETE_TASK',
+            note: sa.note,
+            confidence: 'medium',
+            handledLocally: false,
+          };
+          setPendingAction(staged);
+          setPendingRawInput('');
+          setEditTitle(staged.title);
+          setEditDate(staged.date);
+          setEditTime(staged.time || '');
+          setEditAmountRupees(sa.amountRupees ? String(sa.amountRupees) : '');
+        }
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to reach AI Coach right now.');
     } finally {
@@ -277,6 +323,53 @@ export const AICoachView: React.FC<AICoachViewProps> = ({
           improveTomorrow: existing?.improveTomorrow || '',
           gratefulFor: existing?.gratefulFor || '',
         });
+      } else if (pendingAction.kind === 'diary') {
+        const targetDate = editDate || todayStr;
+        const existing = diaryEntries.find((d) => d.entryDate === targetDate);
+        const draftText = cleanTitle;
+        const nextPages = existing
+          ? normalizeDiaryPages([
+              ...existing.pages,
+              {
+                ...createEmptyDiaryPage(existing.pages.length + 1),
+                content: draftText,
+              },
+            ])
+          : normalizeDiaryPages([
+              {
+                ...createEmptyDiaryPage(1),
+                content: draftText,
+              },
+            ]);
+        await saveDiaryEntry({
+          entryDate: targetDate,
+          title: existing?.title,
+          pages: nextPages,
+          language,
+          isDraft: true,
+        });
+      } else if (pendingAction.kind === 'goal') {
+        const tc = pendingAction.taskCategory;
+        const goalCategory =
+          tc === 'health' || tc === 'fitness'
+            ? 'health'
+            : tc === 'finance'
+              ? 'finance'
+              : tc === 'family'
+                ? 'family'
+                : tc === 'learning'
+                  ? 'learning'
+                  : tc === 'work'
+                    ? 'career'
+                    : 'personal';
+        await saveGoal({
+          title: cleanTitle,
+          description: pendingAction.note || '',
+          category: goalCategory,
+          targetDate: addDays(editDate || todayStr, 60),
+          progress: 0,
+          status: 'active',
+        });
       }
 
       setSavedBanner(`${t.coach.actionSaved}: "${cleanTitle}"`);
@@ -302,6 +395,10 @@ export const AICoachView: React.FC<AICoachViewProps> = ({
         return t.coach.quickActionReminder;
       case 'reflection':
         return t.coach.quickActionReflection;
+      case 'diary':
+        return t.coach.quickActionDiary;
+      case 'goal':
+        return t.coach.quickActionGoal;
     }
   };
 

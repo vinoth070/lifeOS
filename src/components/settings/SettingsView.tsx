@@ -1,17 +1,23 @@
 import React, { useState } from 'react';
 import {
+  AlertTriangle,
   Check,
+  Cloud,
+  CloudOff,
   Download,
   Globe,
   Info,
   LogOut,
+  RefreshCw,
   ShieldAlert,
   Smartphone,
   Trash2,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { useLanguage } from '../../i18n/language-context';
 import { useLifeOS } from '../../contexts/LifeOSContext';
-import { usePWAInstall } from '../../hooks/usePWAInstall';
+import { useOnlineStatus, usePWAInstall } from '../../hooks/usePWAInstall';
 import { PWAInstallButton } from '../common/PWAInstallButton';
 import type {
   AccentColor,
@@ -43,10 +49,13 @@ const TIMEZONE_OPTIONS = [
 
 export const SettingsView: React.FC = () => {
   const { language, setLanguage, t } = useLanguage();
+  const isOnline = useOnlineStatus();
   const {
     user,
     demoMode,
     profile,
+    syncState,
+    lastSyncedAt,
     updateProfile,
     exportAllJson,
     deleteAllUserData,
@@ -415,7 +424,72 @@ export const SettingsView: React.FC = () => {
         )}
       </section>
 
-      {/* 5. Account, Sync & Data Export / Delete */}
+      {/* 5. Data & Sync Status (moved cleanly out of top header) */}
+      <section
+        data-testid="settings-data-sync"
+        className="rounded-2xl border border-natural bg-surface p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex items-center gap-2.5">
+          {!isOnline || syncState === 'offline' ? (
+            <CloudOff className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+          ) : (
+            <Cloud className="w-5 h-5 text-accent" />
+          )}
+          <h2 className="font-display text-lg font-bold text-primary-natural">
+            {t.settings.dataSyncSection}
+          </h2>
+        </div>
+
+        <p className="text-sm text-secondary-natural">{t.settings.dataSyncDesc}</p>
+
+        <div className="rounded-xl border border-natural bg-subtle/60 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {!isOnline || syncState === 'offline' ? (
+              <WifiOff className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+            ) : syncState === 'error' ? (
+              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            ) : syncState === 'syncing' ? (
+              <RefreshCw className="w-4 h-4 text-accent animate-spin shrink-0" />
+            ) : (
+              <Wifi className="w-4 h-4 text-accent shrink-0" />
+            )}
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-primary-natural">
+                {!isOnline || syncState === 'offline'
+                  ? t.app.offlineLabel
+                  : t.app.onlineLabel}{' '}
+                ·{' '}
+                {!isOnline || syncState === 'offline'
+                  ? t.app.syncBannerOffline
+                  : syncState === 'error'
+                    ? t.app.syncBannerError
+                    : syncState === 'syncing'
+                      ? t.app.syncBannerSyncing
+                      : demoMode && !user
+                        ? t.app.syncBannerLocal
+                        : t.app.syncBannerOnline}
+              </p>
+              {lastSyncedAt && (
+                <p className="text-xs text-secondary-natural font-mono-num mt-0.5">
+                  {t.app.lastSynced}: {lastSyncedAt}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {demoMode && !user && (
+            <button
+              type="button"
+              onClick={() => loginWithGoogle().catch(() => {})}
+              className="min-h-[42px] px-4 py-2 rounded-xl btn-accent text-xs sm:text-sm font-semibold shrink-0"
+            >
+              {t.app.signInWithGoogle}
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* 6. Account, Sync & Data Export / Delete */}
       <section className="rounded-2xl border border-natural bg-surface p-5 sm:p-6 space-y-4">
         <h2 className="font-display text-lg font-bold">{t.settings.accountSection}</h2>
 
