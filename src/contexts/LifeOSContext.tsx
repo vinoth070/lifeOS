@@ -23,6 +23,7 @@ import {
 } from '../lib/firebase/client';
 import { addDays, DEFAULT_TIMEZONE, getTodayInTimezone } from '../lib/dates/dateUtils';
 import { diaryDocIdForDate, normalizeDiaryPages } from '../lib/diary/diaryUtils';
+import type { ToastNotification, ToastTone } from '../components/ui/DesignPrimitives';
 import type {
   BudgetItem,
   DiaryEntry,
@@ -43,6 +44,7 @@ import type {
 } from '../types/lifeos';
 
 const DEMO_STORAGE_KEY = 'lifeos_local_preview_v1';
+const PENDING_TASK_ALERTS_KEY = 'lifeos_pending_task_alerts_v1';
 
 const DEFAULT_PROFILE: Omit<UserProfile, 'ownerUid'> = {
   displayName: '',
@@ -573,7 +575,9 @@ function loadDemoStore(): LocalStoreShape {
 function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
-    if (v !== undefined) out[k] = v;
+    if (v === undefined) continue;
+    if (typeof v === 'number' && !Number.isFinite(v)) continue;
+    out[k] = v;
   }
   return out;
 }
@@ -600,8 +604,15 @@ interface LifeOSContextValue {
   reminders: ReminderItem[];
   notes: NoteItem[];
   diaryEntries: DiaryEntry[];
+  toast: ToastNotification | null;
   toastMessage: string | null;
-  showToast: (msg: string) => void;
+  showToast: (
+    msg: string,
+    options?: { tone?: ToastTone; retryLabel?: string; onRetry?: () => void },
+  ) => void;
+  dismissToast: () => void;
+  pendingTaskAlertsEnabled: boolean;
+  setPendingTaskAlertsEnabled: (enabled: boolean) => void;
   loginWithGoogle: () => Promise<void>;
   enterDemoMode: () => void;
   logout: () => Promise<void>;
@@ -662,7 +673,12 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastNotification | null>(null);
+  const [pendingTaskAlertsEnabled, setPendingTaskAlertsState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = window.localStorage.getItem(PENDING_TASK_ALERTS_KEY);
+    return saved === null ? true : saved === 'true';
+  });
 
   const [profile, setProfile] = useState<UserProfile>({ ownerUid: '', ...DEFAULT_PROFILE });
   const [tasks, setTasks] = useState<TaskItem[]>([]);
@@ -678,14 +694,49 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [diaryEntries, setDiaryEntries] = useState<DiaryEntry[]>([]);
 
-  const inFlightKeys = useRef(new Set<string>());
+  const inFlightChains = useRef(new Map<string, Promise<unknown>>());
   const toastTimer = useRef<number | null>(null);
+  const toastSeqRef = useRef(0);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastMessage(null), 3200);
+  const setPendingTaskAlertsEnabled = useCallback((enabled: boolean) => {
+    setPendingTaskAlertsState(enabled);
+    try {
+      window.localStorage.setItem(PENDING_TASK_ALERTS_KEY, String(enabled));
+    } catch {
+      // ignore storage errors
+    }
   }, []);
+
+  const dismissToast = useCallback(() => {
+    if (toastTimer.current) {
+      window.clearTimeout(toastTimer.current);
+      toastTimer.current = null;
+    }
+    setToast(null);
+  }, []);
+
+  const showToast = useCallback(
+    (
+      msg: string,
+      options?: { tone?: ToastTone; retryLabel?: string; onRetry?: () => void },
+    ) => {
+      const tone: ToastTone = options?.tone ?? 'success';
+      const id = ++toastSeqRef.current;
+      setToast({
+        id,
+        message: msg,
+        tone,
+        retryLabel: options?.retryLabel,
+        onRetry: options?.onRetry,
+      });
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+      const durationMs = tone === 'error' ? 5800 : 3400;
+      toastTimer.current = window.setTimeout(() => {
+        setToast((curr) => (curr?.id === id ? null : curr));
+      }, durationMs);
+    },
+    [],
+  );
 
   const persistDemoState = useCallback((next: Partial<LocalStoreShape>) => {
     setSyncState('syncing');
@@ -875,23 +926,31 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const runGuardedWrite = useCallback(async <T,>(lockKey: string, action: () => Promise<T>): Promise<T> => {
-    if (inFlightKeys.current.has(lockKey)) {
-      throw new Error('Save already in progress');
-    }
-    inFlightKeys.current.add(lockKey);
-    setSyncState('syncing');
-    setSyncError(null);
+    const previous = inFlightChains.current.get(lockKey) ?? Promise.resolve();
+    const nextRun = previous
+      .catch(() => undefined)
+      .then(async () => {
+        setSyncState('syncing');
+        setSyncError(null);
+        try {
+          const res = await action();
+          setSyncState(navigator.onLine ? 'synced' : 'offline');
+          setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          return res;
+        } catch (err) {
+          setSyncState('error');
+          setSyncError(err instanceof Error ? err.message : 'Write failed');
+          throw err;
+        }
+      });
+
+    inFlightChains.current.set(lockKey, nextRun);
     try {
-      const res = await action();
-      setSyncState(navigator.onLine ? 'synced' : 'offline');
-      setLastSyncedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-      return res;
-    } catch (err) {
-      setSyncState('error');
-      setSyncError(err instanceof Error ? err.message : 'Write failed');
-      throw err;
+      return await nextRun;
     } finally {
-      inFlightKeys.current.delete(lockKey);
+      if (inFlightChains.current.get(lockKey) === nextRun) {
+        inFlightChains.current.delete(lockKey);
+      }
     }
   }, []);
 
@@ -934,6 +993,7 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       await runGuardedWrite('profile_update', async () => {
         try {
           const ref = doc(db, `users/${user.uid}/profile`, 'main');
+          const snap = await getDoc(ref);
           const safePatch = stripUndefined({
             displayName: patch.displayName?.slice(0, 120),
             email: patch.email?.slice(0, 200),
@@ -950,7 +1010,31 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             dailySleepGoalHours: patch.dailySleepGoalHours,
             updatedAt: serverTimestamp(),
           });
-          await updateDoc(ref, safePatch);
+          if (snap.exists()) {
+            await updateDoc(ref, safePatch);
+          } else {
+            await setDoc(
+              ref,
+              stripUndefined({
+                ownerUid: user.uid,
+                displayName: (merged.displayName || user.displayName || '').slice(0, 120),
+                email: (merged.email || user.email || '').slice(0, 200),
+                language: merged.language === 'ta' ? 'ta' : 'en',
+                timezone: (merged.timezone || DEFAULT_TIMEZONE).slice(0, 64),
+                theme: merged.theme || 'light',
+                accentColor: merged.accentColor || 'teal',
+                fontSize: merged.fontSize || 'large',
+                density: merged.density || 'comfortable',
+                reducedMotion: Boolean(merged.reducedMotion),
+                defaultLandingPage: (merged.defaultLandingPage || 'dashboard').slice(0, 40),
+                dailyStepGoal: merged.dailyStepGoal ?? 6000,
+                dailyWaterGoalMl: merged.dailyWaterGoalMl ?? 2000,
+                dailySleepGoalHours: merged.dailySleepGoalHours ?? 7.5,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              }),
+            );
+          }
         } catch (err) {
           handleFirestoreError(err, OperationType.UPDATE, path);
         }
@@ -990,6 +1074,9 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           delete clean.createdAt;
           delete clean.updatedAt;
           delete clean.ownerUid;
+          if (colName === 'expenses' && typeof clean.amountPaise === 'number') {
+            clean.amountPaise = Math.max(1, Math.round(clean.amountPaise));
+          }
 
           if (isEdit) {
             await updateDoc(ref, { ...clean, updatedAt: serverTimestamp() });
@@ -1160,8 +1247,8 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         try {
           const ref = doc(db, `users/${uid}/diaryEntries`, entryId);
           const existingSnap = await getDoc(ref);
-          const payload = stripUndefined({
-            title: safeTitle || undefined,
+          const updatePayload = stripUndefined({
+            title: safeTitle,
             pageCount: normalizedPages.length,
             pages: normalizedPages,
             language: safeLang,
@@ -1170,14 +1257,14 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           });
 
           if (existingSnap.exists()) {
-            await updateDoc(ref, payload);
+            await updateDoc(ref, updatePayload);
           } else {
             await setDoc(
               ref,
               stripUndefined({
                 ownerUid: uid,
                 entryDate: safeDate,
-                title: safeTitle || undefined,
+                title: safeTitle,
                 pageCount: normalizedPages.length,
                 pages: normalizedPages,
                 language: safeLang,
@@ -1368,8 +1455,12 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       reminders,
       notes,
       diaryEntries,
-      toastMessage,
+      toast,
+      toastMessage: toast?.message ?? null,
       showToast,
+      dismissToast,
+      pendingTaskAlertsEnabled,
+      setPendingTaskAlertsEnabled,
       loginWithGoogle,
       enterDemoMode,
       logout,
@@ -1410,7 +1501,8 @@ export const LifeOSProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [
       authReady, user, demoMode, syncState, lastSyncedAt, syncError, todayStr,
       profile, tasks, habits, habitLogs, goals, reflections, foodLogs, fitnessLogs,
-      expenses, budgets, reminders, notes, diaryEntries, toastMessage, showToast,
+      expenses, budgets, reminders, notes, diaryEntries, toast, showToast, dismissToast,
+      pendingTaskAlertsEnabled, setPendingTaskAlertsEnabled,
       loginWithGoogle, enterDemoMode, logout, updateProfile, saveEntity,
       patchEntity, removeEntity, toggleHabitLog, saveDiaryEntry, deleteDiaryEntry,
       exportAllJson, restoreFromJson, deleteAllUserData,

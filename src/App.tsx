@@ -27,8 +27,8 @@ import { useNavigationHistory } from './hooks/useNavigationHistory';
 import type { NavSection } from './types/lifeos';
 
 const LIFEOSRouter: React.FC = () => {
-  const { authReady, isAuthenticated, profile, reminders, todayStr, showToast } = useLifeOS();
-  const { t } = useLanguage();
+  const { authReady, isAuthenticated, profile, reminders, tasks, todayStr, showToast } = useLifeOS();
+  const { language, t } = useLanguage();
 
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
   const [coachInitialMode, setCoachInitialMode] = useState<'mistakePatterns' | null>(null);
@@ -51,10 +51,13 @@ const LIFEOSRouter: React.FC = () => {
   const activeSection = current.section;
   const sectionSubTab = current.subTab;
 
-  const { dueReminder, dismissDueReminder } = useReminderNotifications(
+  const { dueAlert, dismissDueAlert } = useReminderNotifications(
     reminders,
+    tasks,
     profile.timezone,
     isAuthenticated,
+    true,
+    language,
   );
 
   useEffect(() => {
@@ -127,8 +130,8 @@ const LIFEOSRouter: React.FC = () => {
         canGoBack={canGoBack}
         onGoBack={goBack}
         onOpenVoiceModal={() => setVoiceModalOpen(true)}
-        dueReminder={dueReminder}
-        onDismissDueReminder={dismissDueReminder}
+        dueReminder={dueAlert}
+        onDismissDueReminder={dismissDueAlert}
       >
         {activeSection === 'dashboard' && (
           <DashboardView

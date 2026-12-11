@@ -26,25 +26,34 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-6">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center shadow-sm">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+        <div className="min-h-screen flex items-center justify-center bg-canvas text-primary-natural p-6">
+          <div className="w-full max-w-md rounded-2xl bg-surface border border-natural p-7 text-center shadow-natural-md">
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-streak-soft text-streak flex items-center justify-center">
               <AlertTriangle className="w-6 h-6" />
             </div>
-            <h1 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">
-              Something unexpected happened
+            <h1 className="mt-4 font-display text-xl font-bold text-primary-natural">
+              Something interrupted the page
             </h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-              Your saved records remain safe. Please reload to return to LIFEOS.
+            <p className="mt-2 text-sm text-secondary-natural leading-relaxed">
+              Your saved records are safe. Tap below to reopen LIFEOS cleanly.
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-6 inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold hover:opacity-90"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>Reload LIFEOS</span>
-            </button>
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+                className="min-h-[44px] px-4 py-2 rounded-xl border border-natural bg-subtle text-sm font-semibold text-primary-natural hover:opacity-90"
+              >
+                Try Again
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl btn-accent text-sm font-semibold"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>Reload</span>
+              </button>
+            </div>
           </div>
         </div>
       );

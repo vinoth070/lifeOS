@@ -44,3 +44,16 @@ test('rules enforce strict owner check on every allow list', () => {
     }
   }
 });
+
+test('rules safely allow verified owner getDoc checks on not-yet-created documents', () => {
+  const getMatches = rulesContent.match(/allow get:[^\n]+/g) || [];
+  assert.equal(getMatches.length, 13, 'Expected allow get rules for all 13 collections');
+  for (const line of getMatches) {
+    assert.ok(line.includes('isOwner(uid)'), `Missing owner guard on allow get: ${line}`);
+    assert.ok(
+      line.includes('(resource == null || existing().ownerUid == request.auth.uid)'),
+      `Missing resource == null guard on allow get (breaks getDoc on new docs): ${line}`,
+    );
+  }
+});
+

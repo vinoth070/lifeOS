@@ -260,6 +260,54 @@ h1, h2, h3, .font-display {
   }
 }
 
+@keyframes lifeosCheckPop {
+  0% {
+    transform: scale(0.86);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes lifeosCheckDraw {
+  0% {
+    stroke-dashoffset: 24;
+    opacity: 0.4;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes lifeosCheckRing {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes lifeosTaskSettle {
+  0% {
+    opacity: 0.6;
+    transform: translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-page-enter {
   animation: lifeosPageEnter 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -274,6 +322,24 @@ h1, h2, h3, .font-display {
 
 .animate-streak-pop {
   animation: lifeosStreakPop 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-check-pop {
+  animation: lifeosCheckPop 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-check-draw {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  animation: lifeosCheckDraw 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-check-ring {
+  animation: lifeosCheckRing 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-task-settle {
+  animation: lifeosTaskSettle 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

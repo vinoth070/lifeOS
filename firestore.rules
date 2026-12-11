@@ -287,7 +287,7 @@ service cloud.firestore {
     // User-scoped private data tree
     match /users/{uid} {
       match /profile/{docId} {
-        allow get: if isOwner(uid) && isValidId(docId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(docId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if false;
         allow create: if isOwner(uid) && docId == 'main' &&
           incoming().keys().hasAll(['ownerUid', 'language', 'theme', 'createdAt', 'updatedAt']) &&
@@ -305,7 +305,7 @@ service cloud.firestore {
       }
 
       match /tasks/{taskId} {
-        allow get: if isOwner(uid) && isValidId(taskId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(taskId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(taskId) &&
           incoming().keys().hasAll(['ownerUid', 'title', 'category', 'priority', 'plannedDate', 'status', 'isExtra', 'createdAt', 'updatedAt']) &&
@@ -326,7 +326,7 @@ service cloud.firestore {
       }
 
       match /habits/{habitId} {
-        allow get: if isOwner(uid) && isValidId(habitId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(habitId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(habitId) &&
           incoming().keys().hasAll(['ownerUid', 'name', 'frequency', 'startDate', 'active', 'createdAt', 'updatedAt']) &&
@@ -347,7 +347,7 @@ service cloud.firestore {
       }
 
       match /habitLogs/{logId} {
-        allow get: if isOwner(uid) && isValidId(logId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(logId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(logId) &&
           incoming().keys().hasAll(['ownerUid', 'habitId', 'date', 'completed', 'createdAt', 'updatedAt']) &&
@@ -367,7 +367,7 @@ service cloud.firestore {
       }
 
       match /goals/{goalId} {
-        allow get: if isOwner(uid) && isValidId(goalId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(goalId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(goalId) &&
           incoming().keys().hasAll(['ownerUid', 'title', 'category', 'progress', 'status', 'createdAt', 'updatedAt']) &&
@@ -385,7 +385,7 @@ service cloud.firestore {
       }
 
       match /reflections/{reflectionId} {
-        allow get: if isOwner(uid) && isValidId(reflectionId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(reflectionId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(reflectionId) &&
           incoming().keys().hasAll(['ownerUid', 'date', 'createdAt', 'updatedAt']) &&
@@ -403,7 +403,7 @@ service cloud.firestore {
       }
 
       match /foodLogs/{foodLogId} {
-        allow get: if isOwner(uid) && isValidId(foodLogId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(foodLogId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(foodLogId) &&
           incoming().keys().hasAll(['ownerUid', 'date', 'mealType', 'foodName', 'quantity', 'unit', 'calories', 'protein', 'carbs', 'fat', 'fibre', 'isVerified', 'createdAt', 'updatedAt']) &&
@@ -421,7 +421,7 @@ service cloud.firestore {
       }
 
       match /fitnessLogs/{fitnessLogId} {
-        allow get: if isOwner(uid) && isValidId(fitnessLogId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(fitnessLogId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(fitnessLogId) &&
           incoming().keys().hasAll(['ownerUid', 'date', 'activityType', 'source', 'createdAt', 'updatedAt']) &&
@@ -439,7 +439,7 @@ service cloud.firestore {
       }
 
       match /expenses/{expenseId} {
-        allow get: if isOwner(uid) && isValidId(expenseId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(expenseId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(expenseId) &&
           incoming().keys().hasAll(['ownerUid', 'amountPaise', 'type', 'category', 'date', 'description', 'paymentMethod', 'isRecurring', 'createdAt', 'updatedAt']) &&
@@ -457,7 +457,7 @@ service cloud.firestore {
       }
 
       match /budgets/{budgetId} {
-        allow get: if isOwner(uid) && isValidId(budgetId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(budgetId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(budgetId) &&
           incoming().keys().hasAll(['ownerUid', 'isSavingsGoal', 'createdAt', 'updatedAt']) &&
@@ -475,7 +475,7 @@ service cloud.firestore {
       }
 
       match /reminders/{reminderId} {
-        allow get: if isOwner(uid) && isValidId(reminderId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(reminderId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(reminderId) &&
           incoming().keys().hasAll(['ownerUid', 'title', 'type', 'time', 'recurring', 'enabled', 'createdAt', 'updatedAt']) &&
@@ -496,7 +496,7 @@ service cloud.firestore {
       }
 
       match /notes/{noteId} {
-        allow get: if isOwner(uid) && isValidId(noteId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(noteId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(noteId) &&
           incoming().keys().hasAll(['ownerUid', 'kind', 'title', 'createdAt', 'updatedAt']) &&
@@ -517,7 +517,7 @@ service cloud.firestore {
       }
 
       match /diaryEntries/{entryId} {
-        allow get: if isOwner(uid) && isValidId(entryId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(uid) && isValidId(entryId) && (resource == null || existing().ownerUid == request.auth.uid);
         allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
         allow create: if isOwner(uid) && isValidId(entryId) &&
           incoming().keys().hasAll(['ownerUid', 'entryDate', 'pageCount', 'pages', 'language', 'isDraft', 'createdAt', 'updatedAt']) &&

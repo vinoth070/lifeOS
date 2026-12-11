@@ -1,7 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock,
-  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -23,7 +22,7 @@ interface TodayViewProps {
 
 export const TodayView: React.FC<TodayViewProps> = ({ onOpenVoiceModal }) => {
   const { language, t } = useLanguage();
-  const { todayStr, tasks, saveTask, updateTask, deleteTask, showToast } = useLifeOS();
+  const { todayStr, profile, tasks, saveTask, updateTask, deleteTask, showToast } = useLifeOS();
 
   const [selectedDate, setSelectedDate] = useState(todayStr);
   const [quickTitle, setQuickTitle] = useState('');
@@ -35,6 +34,20 @@ export const TodayView: React.FC<TodayViewProps> = ({ onOpenVoiceModal }) => {
   const [carryTask, setCarryTask] = useState<TaskItem | null>(null);
   const [carryDate, setCarryDate] = useState(addDays(todayStr, 1));
   const [deleteTarget, setDeleteTarget] = useState<TaskItem | null>(null);
+
+  // Smooth in-place checkmark completion choreography state
+  const [completingIds, setCompletingIds] = useState<Record<string, boolean>>({});
+  const [recentlyCompletedIds, setRecentlyCompletedIds] = useState<Record<string, boolean>>({});
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const timerId of timersRef.current) {
+        window.clearTimeout(timerId);
+      }
+      timersRef.current = [];
+    };
+  }, []);
 
   const dayTasks = useMemo(
     () =>
@@ -80,6 +93,46 @@ export const TodayView: React.FC<TodayViewProps> = ({ onOpenVoiceModal }) => {
   };
 
   const handleStatusChange = async (task: TaskItem, nextStatus: TaskStatus) => {
+    // Play smooth in-place checkmark draw before moving the task into the Completed list
+    const wantsAnimation =
+      nextStatus === 'completed' &&
+      task.status !== 'completed' &&
+      !profile.reducedMotion &&
+      !(typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    if (wantsAnimation) {
+      if (completingIds[task.id]) return;
+      setCompletingIds((prev) => ({ ...prev, [task.id]: true }));
+
+      const commitTimer = window.setTimeout(async () => {
+        try {
+          await updateTask(task.id, {
+            status: 'completed',
+            completedAt: new Date().toTimeString().slice(0, 5),
+          });
+          setRecentlyCompletedIds((prev) => ({ ...prev, [task.id]: true }));
+          const clearRecentTimer = window.setTimeout(() => {
+            setRecentlyCompletedIds((prev) => {
+              const next = { ...prev };
+              delete next[task.id];
+              return next;
+            });
+          }, 550);
+          timersRef.current.push(clearRecentTimer);
+          showToast(t.app.saved);
+        } finally {
+          setCompletingIds((prev) => {
+            const next = { ...prev };
+            delete next[task.id];
+            return next;
+          });
+        }
+      }, 320);
+
+      timersRef.current.push(commitTimer);
+      return;
+    }
+
     await updateTask(task.id, {
       status: nextStatus,
       completedAt:
@@ -112,30 +165,72 @@ export const TodayView: React.FC<TodayViewProps> = ({ onOpenVoiceModal }) => {
   };
 
   const renderTaskRow = (task: TaskItem) => {
+    const isCompleting = Boolean(completingIds[task.id]);
+    const isRecentlyCompleted = Boolean(recentlyCompletedIds[task.id]);
     const isDone = task.status === 'completed';
+    const showChecked = isDone || isCompleting;
+
     return (
       <li
         key={task.id}
-        className="py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+        data-testid={`today-task-row-${task.id}`}
+        data-completing={isCompleting ? 'true' : 'false'}
+        className={`py-3 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors duration-200 ${
+          isCompleting
+            ? 'bg-emerald-50/70 dark:bg-emerald-950/25'
+            : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+        } ${isRecentlyCompleted && !profile.reducedMotion ? 'animate-task-settle' : ''}`}
       >
-        <div className="flex items-start gap-3 min-w-0">
+        <div className="flex items-start gap-2.5 min-w-0">
           <button
             type="button"
+            data-testid={`today-task-toggle-${task.id}`}
             onClick={() => handleStatusChange(task, isDone ? 'pending' : 'completed')}
             aria-label={`${isDone ? t.tasks.markPending : t.tasks.markCompleted}: ${task.title}`}
-            className={`mt-0.5 min-h-[36px] min-w-[36px] rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
-              isDone
-                ? 'bg-emerald-600 border-emerald-600 text-white'
-                : 'border-slate-300 dark:border-slate-600 text-transparent hover:border-teal-600'
-            }`}
+            aria-pressed={showChecked}
+            className="relative -ml-1 min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] active:scale-95 transition-transform"
           >
-            <Check className="w-4 h-4" />
+            {isCompleting && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute w-8 h-8 rounded-xl border-2 border-emerald-500/70 animate-check-ring"
+              />
+            )}
+            <span
+              className={`w-7 h-7 rounded-lg border-2 flex items-center justify-center transition-colors duration-200 ${
+                showChecked
+                  ? 'bg-emerald-600 border-emerald-600 text-white'
+                  : 'border-slate-300 dark:border-slate-600 bg-transparent text-transparent hover:border-emerald-600/70'
+              } ${isCompleting ? 'animate-check-pop' : ''}`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+                className="w-4 h-4"
+              >
+                <path
+                  d="M5 13l4 4L19 7"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={
+                    isCompleting
+                      ? 'animate-check-draw'
+                      : showChecked
+                        ? 'opacity-100'
+                        : 'opacity-0'
+                  }
+                />
+              </svg>
+            </span>
           </button>
 
-          <div className="min-w-0">
+          <div className="min-w-0 pt-1">
             <p
-              className={`text-sm sm:text-base font-medium leading-snug ${
-                isDone
+              className={`text-sm sm:text-base font-medium leading-snug transition-all duration-200 ${
+                showChecked
                   ? 'line-through text-slate-400 dark:text-slate-500'
                   : 'text-slate-900 dark:text-slate-100'
               }`}

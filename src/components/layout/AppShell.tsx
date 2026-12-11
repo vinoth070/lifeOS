@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../i18n/language-context';
 import { useLifeOS } from '../../contexts/LifeOSContext';
-import type { NavSection, ReminderItem } from '../../types/lifeos';
+import type { NavSection } from '../../types/lifeos';
 
 interface AppShellProps {
   activeSection: NavSection;
@@ -25,7 +25,7 @@ interface AppShellProps {
   canGoBack?: boolean;
   onGoBack?: () => void;
   onOpenVoiceModal: () => void;
-  dueReminder?: ReminderItem | null;
+  dueReminder?: { title: string; time: string } | null;
   onDismissDueReminder?: () => void;
   children: React.ReactNode;
 }

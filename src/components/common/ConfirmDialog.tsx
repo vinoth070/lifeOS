@@ -26,36 +26,36 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#141a16]/55 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label={title || t.app.confirmDeleteTitle}
     >
-      <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-xl">
-        <div className="flex items-start gap-3">
+      <div className="w-full max-w-md rounded-2xl bg-surface border border-natural p-6 shadow-natural-lg">
+        <div className="flex items-start gap-3.5">
           <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
               danger
-                ? 'bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400'
-                : 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300'
+                ? 'bg-[#fceae7] dark:bg-[#451f1b] text-[#b43c2f] dark:text-[#f29b91]'
+                : 'bg-accent-soft text-accent'
             }`}
           >
             <AlertCircle className="w-5 h-5" />
           </div>
-          <div>
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          <div className="min-w-0">
+            <h3 className="font-display text-lg font-bold text-primary-natural">
               {title || t.app.confirmDeleteTitle}
             </h3>
-            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="mt-1.5 text-sm text-secondary-natural leading-relaxed">
               {body || t.app.confirmDeleteBody}
             </p>
           </div>
         </div>
-        <div className="mt-6 flex items-center justify-end gap-3">
+        <div className="mt-6 flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-natural bg-subtle text-sm font-semibold text-primary-natural hover:opacity-90 transition-colors"
           >
             {t.app.cancel}
           </button>
@@ -64,7 +64,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             onClick={onConfirm}
             className={`min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold text-white transition-colors ${
               danger
-                ? 'bg-red-600 hover:bg-red-700'
+                ? 'bg-[#b43c2f] hover:bg-[#993025]'
                 : 'btn-accent'
             }`}
           >
