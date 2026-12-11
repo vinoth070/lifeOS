@@ -1,0 +1,6 @@
+{
+  "name": "LIFEOS",
+  "description": "Your Life. Your Progress. Your Control. A complete bilingual (English & Tamil) personal life management platform for daily planning, habits, fitness, nutrition, expenses, voice tasks, and AI coaching.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

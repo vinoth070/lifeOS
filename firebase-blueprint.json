@@ -1,0 +1,305 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile and personalized application settings stored per user UID.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "language": { "type": "string", "enum": ["en", "ta"] },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "accentColor": { "type": "string", "enum": ["teal", "blue", "violet"] },
+        "fontSize": { "type": "string", "enum": ["normal", "large", "xlarge"] },
+        "density": { "type": "string", "enum": ["comfortable", "compact"] },
+        "reducedMotion": { "type": "boolean" },
+        "defaultLandingPage": { "type": "string", "maxLength": 40 },
+        "dailyStepGoal": { "type": "number" },
+        "dailyWaterGoalMl": { "type": "number" },
+        "dailySleepGoalHours": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "language", "theme", "createdAt", "updatedAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "Planned or extra daily task with carry-forward history.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "enum": ["personal", "work", "family", "health", "fitness", "learning", "finance", "household", "other"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "plannedDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "estimatedMinutes": { "type": "number" },
+        "reminderTime": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "partial", "skipped", "cancelled"] },
+        "isExtra": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "recurrence": { "type": "string", "enum": ["none", "daily", "weekly", "monthly"] },
+        "carriedFromTaskId": { "type": "string", "maxLength": 128 },
+        "completedAt": { "type": "string", "maxLength": 64 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "category", "priority", "plannedDate", "status", "isExtra", "createdAt", "updatedAt"]
+    },
+    "HabitItem": {
+      "title": "HabitItem",
+      "description": "Custom user habit definition.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "frequency": { "type": "string", "enum": ["daily", "weekdays", "weekends", "weekly"] },
+        "targetLabel": { "type": "string", "maxLength": 80 },
+        "reminderTime": { "type": "string", "maxLength": 10 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "frequency", "startDate", "active", "createdAt", "updatedAt"]
+    },
+    "HabitLog": {
+      "title": "HabitLog",
+      "description": "Daily completion record for a habit, keyed deterministically by habitId_date.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "habitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "completed": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "habitId", "date", "completed", "createdAt", "updatedAt"]
+    },
+    "GoalItem": {
+      "title": "GoalItem",
+      "description": "Long-term goal or vision board item.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "enum": ["health", "finance", "family", "learning", "career", "personal", "spiritual"] },
+        "targetDate": { "type": "string", "maxLength": 10 },
+        "progress": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "achieved", "paused"] },
+        "visionNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "category", "progress", "status", "createdAt", "updatedAt"]
+    },
+    "ReflectionEntry": {
+      "title": "ReflectionEntry",
+      "description": "Daily reflection and mistake journal record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "wentWell": { "type": "string", "maxLength": 1500 },
+        "notAsPlanned": { "type": "string", "maxLength": 1500 },
+        "mistakesNoticed": { "type": "string", "maxLength": 1500 },
+        "whyHappened": { "type": "string", "maxLength": 1000 },
+        "learned": { "type": "string", "maxLength": 1000 },
+        "improveTomorrow": { "type": "string", "maxLength": 1000 },
+        "gratefulFor": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 40 },
+        "improvementAction": { "type": "string", "maxLength": 500 },
+        "relatedTaskId": { "type": "string", "maxLength": 128 },
+        "followUpDate": { "type": "string", "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "date", "createdAt", "updatedAt"]
+    },
+    "FoodLogEntry": {
+      "title": "FoodLogEntry",
+      "description": "Meal and nutrition record calculated from verified food composition data.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "mealType": { "type": "string", "enum": ["breakfast", "mid_morning", "lunch", "evening_snack", "dinner"] },
+        "foodName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "foodId": { "type": "string", "maxLength": 80 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "servingSize": { "type": "string", "maxLength": 80 },
+        "calories": { "type": "number" },
+        "protein": { "type": "number" },
+        "carbs": { "type": "number" },
+        "fat": { "type": "number" },
+        "fibre": { "type": "number" },
+        "calcium": { "type": "number" },
+        "iron": { "type": "number" },
+        "isVerified": { "type": "boolean" },
+        "preparation": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "date", "mealType", "foodName", "quantity", "unit", "calories", "protein", "carbs", "fat", "fibre", "isVerified", "createdAt", "updatedAt"]
+    },
+    "FitnessLogEntry": {
+      "title": "FitnessLogEntry",
+      "description": "Daily fitness, walking, water, and sleep wellness log.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "activityType": { "type": "string", "enum": ["walking", "exercise", "yoga", "cycling", "water", "sleep", "other"] },
+        "steps": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "distanceKm": { "type": "number" },
+        "source": { "type": "string", "enum": ["manual", "device"] },
+        "waterMl": { "type": "number" },
+        "sleepHours": { "type": "number" },
+        "sleepBedtime": { "type": "string", "maxLength": 10 },
+        "sleepWakeTime": { "type": "string", "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "date", "activityType", "source", "createdAt", "updatedAt"]
+    },
+    "ExpenseItem": {
+      "title": "ExpenseItem",
+      "description": "Income or expense transaction stored using integer paise for decimal-safe Indian Rupee arithmetic.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountPaise": { "type": "number" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "category": { "type": "string", "enum": ["food", "transport", "shopping", "household", "medical", "bills", "education", "personal", "entertainment", "salary", "other"] },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "paymentMethod": { "type": "string", "enum": ["cash", "upi", "bank", "card", "other"] },
+        "isRecurring": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "amountPaise", "type", "category", "date", "description", "paymentMethod", "isRecurring", "createdAt", "updatedAt"]
+    },
+    "BudgetItem": {
+      "title": "BudgetItem",
+      "description": "Monthly category budget or personal savings goal stored in integer paise.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "month": { "type": "string", "maxLength": 7 },
+        "category": { "type": "string", "maxLength": 40 },
+        "limitPaise": { "type": "number" },
+        "isSavingsGoal": { "type": "boolean" },
+        "title": { "type": "string", "maxLength": 120 },
+        "targetPaise": { "type": "number" },
+        "savedPaise": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "isSavingsGoal", "createdAt", "updatedAt"]
+    },
+    "ReminderItem": {
+      "title": "ReminderItem",
+      "description": "Personal, task, water, meal, reflection, or medicine reminder.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "type": { "type": "string", "enum": ["task", "habit", "water", "meal", "expense", "planning", "reflection", "medicine"] },
+        "time": { "type": "string", "maxLength": 10 },
+        "date": { "type": "string", "maxLength": 10 },
+        "recurring": { "type": "string", "enum": ["none", "daily", "weekdays", "weekly"] },
+        "enabled": { "type": "boolean" },
+        "medicineDosage": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "type", "time", "recurring", "enabled", "createdAt", "updatedAt"]
+    },
+    "NoteItem": {
+      "title": "NoteItem",
+      "description": "Life tool records: knowledge vault, shopping list, important documents, emergency contacts, decision journal, and achievement timeline.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["vault", "shopping", "document", "emergency", "decision", "milestone"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 3000 },
+        "category": { "type": "string", "maxLength": 60 },
+        "checked": { "type": "boolean" },
+        "phone": { "type": "string", "maxLength": 40 },
+        "relation": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 10 },
+        "outcome": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "kind", "title", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences document (docId = 'main')."
+    },
+    "/users/{uid}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "User's planned and extra daily tasks."
+    },
+    "/users/{uid}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/HabitItem" },
+      "description": "User's habit definitions."
+    },
+    "/users/{uid}/habitLogs/{logId}": {
+      "schema": { "$ref": "#/entities/HabitLog" },
+      "description": "User's daily habit completion logs."
+    },
+    "/users/{uid}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/GoalItem" },
+      "description": "User's goals and vision board items."
+    },
+    "/users/{uid}/reflections/{reflectionId}": {
+      "schema": { "$ref": "#/entities/ReflectionEntry" },
+      "description": "User's daily reflection and mistake journal entries."
+    },
+    "/users/{uid}/foodLogs/{foodLogId}": {
+      "schema": { "$ref": "#/entities/FoodLogEntry" },
+      "description": "User's meal and nutrition logs."
+    },
+    "/users/{uid}/fitnessLogs/{fitnessLogId}": {
+      "schema": { "$ref": "#/entities/FitnessLogEntry" },
+      "description": "User's walking, exercise, water, and sleep logs."
+    },
+    "/users/{uid}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseItem" },
+      "description": "User's income and expense transactions in paise."
+    },
+    "/users/{uid}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/BudgetItem" },
+      "description": "User's monthly budgets and savings goals."
+    },
+    "/users/{uid}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderItem" },
+      "description": "User's personal and medicine reminders."
+    },
+    "/users/{uid}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/NoteItem" },
+      "description": "User's knowledge vault, shopping list, documents, emergency contacts, decisions, and milestones."
+    }
+  }
+}

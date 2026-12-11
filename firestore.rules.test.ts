@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+// Static verification test suite for LIFEOS Firestore security rules invariants
+const rulesContent = fs.readFileSync('./firestore.rules', 'utf8');
+
+test('rules enforce global default-deny catch-all at top', () => {
+  assert.match(rulesContent, /match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;/);
+});
+
+test('rules require email_verified == true on all owner operations', () => {
+  assert.match(rulesContent, /request\.auth\.token\.email_verified == true/);
+});
+
+test('rules cover all 12 collections from firebase-blueprint.json', () => {
+  const collections = [
+    'profile', 'tasks', 'habits', 'habitLogs', 'goals', 'reflections',
+    'foodLogs', 'fitnessLogs', 'expenses', 'budgets', 'reminders', 'notes',
+  ];
+  for (const col of collections) {
+    assert.match(rulesContent, new RegExp(`match /${col}/\\{`), `Missing match block for ${col}`);
+  }
+});
+
+test('rules enforce server timestamps and immutable ownerUid/createdAt', () => {
+  assert.match(rulesContent, /incoming\(\)\.createdAt == request\.time/);
+  assert.match(rulesContent, /incoming\(\)\.updatedAt == request\.time/);
+  assert.match(rulesContent, /incoming\(\)\.ownerUid == existing\(\)\.ownerUid/);
+  assert.match(rulesContent, /incoming\(\)\.createdAt == existing\(\)\.createdAt/);
+});
+
+test('rules enforce strict owner check on every allow list', () => {
+  const listMatches = rulesContent.match(/allow list:[^\n]+/g) || [];
+  assert.ok(listMatches.length >= 11, 'Expected list rules for user collections');
+  for (const line of listMatches) {
+    if (!line.includes('if false')) {
+      assert.ok(line.includes('existing().ownerUid == request.auth.uid'), `Weak allow list: ${line}`);
+    }
+  }
+});
